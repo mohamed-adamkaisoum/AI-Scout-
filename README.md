@@ -167,3 +167,27 @@ Sur 34 541 matchs, 34 385 disposent de 22 titulaires sans doublons joueur-match.
 | Marché | 53 | 56 | 53 | 55 |
 
 Le gain du scénario marché avec compositions disparaît si on retire 2019–20. Les résultats restent exploratoires. L’application conserve son modèle précédent.
+
+## Analyse avancée des performances
+
+[Notebook 06 exécuté](06_Advanced_Performance_Analytics.ipynb) · [Calcul des indicateurs](performance.py) · [Tests](test_performance.py)
+
+Depuis la racine avec Python 3.12 et les données du notebook 05 (download.py et download_lineups.py), exécuter les commandes suivantes.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-performance.txt
+.\.venv\Scripts\python.exe download_performance.py
+.\.venv\Scripts\python.exe -m unittest
+.\.venv\Scripts\python.exe -m jupyterlab 06_Advanced_Performance_Analytics.ipynb
+~~~
+
+Les [statistiques FBref archivées](https://github.com/JaseZiv/worldfootballR_data/releases/tag/fb_big5_advanced_season_stats) couvrent sept saisons complètes communes entre 2017–18 et 2023–24 dans les cinq grands championnats. Les empreintes des fichiers figurent dans SHA256-PERFORMANCE. Les [indisponibilités signalées](https://github.com/salimt/football-datasets/tree/main/datalake/transfermarkt/player_injuries) sont étudiées séparément et ne figurent pas dans les exports individuels.
+
+La comparaison porte sur 546 observations de joueurs de champ en test, avec 20 choix par saison de 2020–21 à 2023–24. Les références incluent les compositions. Les rangs comparent dix mesures par 90 minutes au même poste et dans la même saison.
+
+| Réussites sur 80 | Référence | Actions par 90 | Rangs par poste | Absences | Rangs et absences |
+|---|---:|---:|---:|---:|---:|
+| Sport | 31 | 36 | 36 | 29 | 36 |
+| Marché | 38 | 38 | 42 | 37 | 42 |
+
+Le gain avec les rangs doit être confirmé sur une nouvelle cohorte. Les données récentes étant partielles, ces indicateurs ne sont pas appliqués à la sélection 2025–26. Le périmètre diffère des notebooks précédents.
