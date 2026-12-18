@@ -237,3 +237,19 @@ Les ensembles apprennent à partir des prédictions hors entraînement de 2019 e
 | Avec cotes | 32 | 25 | 26 | 27 |
 
 Les sorties locales ranking_metrics.csv, ranking_scores.csv et ranking_weights.csv contiennent les métriques par saison, les scores et les poids historiques. Les ensembles appris restent vides pour 2020. Les rangs ne sont pas des probabilités. L’application reste inchangée.
+
+## Explicabilité des modèles avec SHAP
+
+[Notebook 09 exécuté](09_Model_Explainability_SHAP.ipynb) · [Contributions et analyse des erreurs](explainability.py) · [Tests](test_explainability.py)
+
+Conserver les sources principales de download.py et les exports features_scout.csv, lineup_features.csv, performance_profiles.csv et position_predictions.csv des notebooks 02, 05, 06 et 07. Depuis la racine du dépôt, utiliser Python 3.12.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-shap.txt
+.\.venv\Scripts\python.exe -m unittest
+.\.venv\Scripts\python.exe -m jupyterlab 09_Model_Explainability_SHAP.ipynb
+~~~
+
+LinearExplainer vérifie les 310 scores du modèle 2025–26 de l’application et 1 092 scores hors entraînement produits par les deux références avec poste. Chaque fenêtre utilise son propre historique. Les contributions sont additives en log-odds. Les variables corrélées peuvent partager le même signal. Les contributions expliquent le calcul et ne démontrent aucune causalité.
+
+Le notebook contient un graphique d’importance globale, un beeswarm, une fiche waterfall modifiable via joueur_id, une comparaison des erreurs de sélection et une analyse des écarts au rang 20. Les exports shap_app.csv et shap_historical.csv restent locaux. Pour la promotion 2025–26, les résultats 2027–28 sont encore inconnus.
