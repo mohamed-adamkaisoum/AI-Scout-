@@ -72,3 +72,77 @@ def keeper_panel(standard, advanced, players, population):
     out = out[keep].copy()
     out["success"] = out.future.fillna(0).ge(1500)
     return out
+
+
+def forecast(train, test, cols):
+    if train.season.max() + 2 > test.season.min():
+        raise ValueError("Training outcomes unavailable on prediction date")
+    model = b.fit_model(LogisticRegression(max_iter=1000), train, cols)
+    return model.predict_proba(test[cols])[:, 1]
+
+
+def field_predictions(data, scenarios, years=range(2020, 2024)):
+    if set(data.role) != set(ROLES) or data.duplicated(p.KEY).any():
+        raise ValueError("Expected unique outfield player-seasons and three roles")
+    data = data.sort_values(p.KEY).copy()
+    indicators = ["role_" + role for role in ROLES]
+    for role, col in zip(ROLES, indicators):
+        data[col] = data.role.eq(role).astype(int)
+    rows = []
+    for year in years:
+        train, test = b.split(data, year)
+        for scenario, base in scenarios.items():
+            out = test[p.KEY + ["role", "success"]].copy()
+            out["scenario"] = scenario
+            out["Global"] = forecast(train, test, base + RANKS)
+            out["Global + poste"] = forecast(train, test, base + RANKS + indicators)
+            for role, metrics in ROLES.items():
+                learn = train[train.role == role]
+                hold = test[test.role == role]
+                out.loc[hold.index, "Séparé"] = forecast(learn, hold, base + RANKS)
+                chosen = [m + "90_pct" for m in metrics]
+                out.loc[hold.index, "Spécialisé"] = forecast(learn, hold, base + chosen)
+            rows.append(out)
+    return pd.concat(rows, ignore_index=True)
+
+
+def ranked(frame, k):
+    if len(frame) < k:
+        raise ValueError("Not enough players")
+    return frame.sort_values(["score", "player_id"], ascending=[False, True]).head(k)
+
+
+def score_lists(predictions):
+    from sklearn.metrics import average_precision_score, brier_score_loss
+
+    models = ["Global", "Global + poste", "Séparé", "Spécialisé"]
+    long = predictions.melt(
+        id_vars=p.KEY + ["scenario", "role", "success"],
+        value_vars=models,
+        var_name="model",
+        value_name="score",
+    )
+    if not long.score.between(0, 1).all():
+        raise ValueError("Invalid prediction")
+    rows = []
+    for (scenario, season, model), frame in long.groupby(
+        ["scenario", "season", "model"]
+    ):
+        for role, k in [("Tous", 20), ("DF", 5), ("MF", 5), ("FW", 5)]:
+            group = frame if role == "Tous" else frame[frame.role == role]
+            hits = int(ranked(group, k).success.sum())
+            rows.append(
+                dict(
+                    scenario=scenario,
+                    season=season,
+                    model=model,
+                    role=role,
+                    n=len(group),
+                    k=k,
+                    hits=hits,
+                    precision=hits / k,
+                    AP=average_precision_score(group.success, group.score),
+                    Brier=brier_score_loss(group.success, group.score),
+                )
+            )
+    return pd.DataFrame(rows)
