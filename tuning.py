@@ -22,7 +22,7 @@ def configuration(trial, models):
     name = trial.suggest_categorical("family", list(models))
     model = models[name]
     if name == "Logistique":
-        params = dict(C=trial.suggest_float("C", 1e-3, 100, log=True))
+        params = dict(alpha=1.0 / trial.suggest_float("C", 1e-3, 100, log=True))
     elif name in ("Random Forest", "Extra Trees"):
         params = dict(
             n_estimators=100,
@@ -62,8 +62,9 @@ def search(history, year, cols, models, trials=TRIALS):
         estimator = configuration(trial, models)
         hits, ap = [], []
         for train, valid in folds:
-            pipe = b.fit_model(estimator, train, cols)
-            p = pipe.predict_proba(valid[cols])[:, 1]
+            active = [c for c in cols if train[c].notna().any()]
+            pipe = b.fit_model(estimator, train, active)
+            p = pipe.predict_proba(valid[active])[:, 1]
             hits.append(b.hits(valid, p))
             ap.append(average_precision_score(valid.success, p))
         trial.set_user_attr("hits", sum(hits))
@@ -72,3 +73,4 @@ def search(history, year, cols, models, trials=TRIALS):
 
     study.optimize(objective, n_trials=trials)
     return study
+
