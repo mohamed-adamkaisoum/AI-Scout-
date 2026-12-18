@@ -143,6 +143,7 @@ profiles["value"] = profiles.market_value_in_eur / 1e6
 profiles["g90"] = 90 * profiles.goals / profiles.minutes
 profiles["a90"] = 90 * profiles.assists / profiles.minutes
 profiles["duration"] = profiles.long_games / profiles.apps
+population = df
 df = df[df.age.between(18, 21) & df.minutes.between(270, 1499)].copy()
 
 df["success"] = df.future.fillna(0) >= 1500
@@ -170,55 +171,56 @@ def rank(year):
     return test.sort_values("score", ascending=False)
 
 
-results = []
-for year in range(2019, 2024):
-    test = rank(year)
-    results.append(
-        [
-            year,
-            len(test),
-            test.success.sum(),
-            test.head(20).success.sum(),
-            test.nlargest(20, "minutes").success.sum(),
-            roc_auc_score(test.success, test.score),
-            average_precision_score(test.success, test.score),
-            brier_score_loss(test.success, test.score),
-        ]
+if __name__ == "__main__":
+    results = []
+    for year in range(2019, 2024):
+        test = rank(year)
+        results.append(
+            [
+                year,
+                len(test),
+                test.success.sum(),
+                test.head(20).success.sum(),
+                test.nlargest(20, "minutes").success.sum(),
+                roc_auc_score(test.success, test.score),
+                average_precision_score(test.success, test.score),
+                brier_score_loss(test.success, test.score),
+            ]
+        )
+    report = pd.DataFrame(
+        results,
+        columns=[
+            "Saison",
+            "Éligibles",
+            "Réussites",
+            "AI Scout",
+            "Minutes",
+            "AUC",
+            "AP",
+            "Brier",
+        ],
+    ).round(4)
+    print(report)
+    report.to_csv("validation.csv", index=False)
+    latest = rank(2025)
+    print(len(latest))
+    profiles = profiles.merge(
+        latest[["player_id", "score"] + ["impact_" + f for f in features]],
+        how="left",
+        on="player_id",
+        validate="1:1",
     )
-report = pd.DataFrame(
-    results,
-    columns=[
-        "Saison",
-        "Éligibles",
-        "Réussites",
-        "AI Scout",
-        "Minutes",
-        "AUC",
-        "AP",
-        "Brier",
-    ],
-).round(4)
-print(report)
-report.to_csv("validation.csv", index=False)
-latest = rank(2025)
-print(len(latest))
-profiles = profiles.merge(
-    latest[["player_id", "score"] + ["impact_" + f for f in features]],
-    how="left",
-    on="player_id",
-    validate="1:1",
-)
-profiles.drop(columns=["future", "date_of_birth"]).to_csv("profiles.csv", index=False)
-latest[
-    [
-        "name",
-        "age",
-        "position",
-        "league",
-        "minutes",
-        "apps",
-        "goals",
-        "assists",
-        "score",
-    ]
-].to_csv("scout.csv", index=False)
+    profiles.drop(columns=["future", "date_of_birth"]).to_csv("profiles.csv", index=False)
+    latest[
+        [
+            "name",
+            "age",
+            "position",
+            "league",
+            "minutes",
+            "apps",
+            "goals",
+            "assists",
+            "score",
+        ]
+    ].to_csv("scout.csv", index=False)
