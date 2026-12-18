@@ -142,3 +142,28 @@ Dix études de 28 essais, sept familles et trois saisons internes par essai. Cha
 | Marché · 12 variables | 53/100 | 51/100 |
 
 Les références restent préférables pour ces cinq saisons. La référence avec cotes obtient 20 réussites sur 25 en limitant la liste à cinq joueurs par an, contre 53 sur 100 pour vingt joueurs. Le rappel global passe de 14,1 % à 5,3 % quand la liste est réduite. Cette analyse exploratoire ne remplace pas une validation prospective.
+
+## Compositions et trajectoires Golden Boy
+
+[Notebook 05 exécuté](05_Advanced_Football_Data_Enrichment.ipynb) · [Identifiants et sources Tuttosport](golden_boy.json) · [Transformations](enrichment.py)
+
+Depuis la racine, dans l’environnement du notebook 04 et après téléchargement des quatre tables principales, récupérer les compositions et relancer le notebook.
+
+~~~powershell
+.\.venv\Scripts\python.exe download_lineups.py
+.\.venv\Scripts\python.exe -m unittest
+.\.venv\Scripts\python.exe -m jupyterlab 05_Advanced_Football_Data_Enrichment.ipynb
+~~~
+
+Sur 34 541 matchs, 34 385 disposent de 22 titulaires sans doublons joueur-match. Sept variables décrivent l’utilisation sur les feuilles. Le notebook exporte localement lineup_features.csv, golden_boy_followup.csv et enrichment_scores.csv.
+
+**Trajectoires.** Les listes de 20 finalistes de 2018 à 2021 regroupent 64 joueurs distincts. Dans les quatre saisons après la première édition observée, 48 atteignent 1 500 minutes au moins deux fois, 12 restent sous le seuil et 4 sont indéterminés. Cet indicateur de temps de jeu dans huit ligues ne juge pas toute une carrière.
+
+**Entraînement.** Sur 59 premières nominations avec statistiques dans le périmètre, 24 observations sont déjà présentes. Les 35 autres sont ajoutées au fur et à mesure que la cible en N+2 devient observable. La nomination elle-même ne sert jamais de prédicteur.
+
+| Réussites sur 100 places | Référence | Compositions | Finalistes ajoutés | Les deux |
+|---|---:|---:|---:|---:|
+| Sport | 47 | 53 | 46 | 53 |
+| Marché | 53 | 56 | 53 | 55 |
+
+Le gain du scénario marché avec compositions disparaît si on retire 2019–20. Les résultats restent exploratoires. L’application conserve son modèle précédent.
