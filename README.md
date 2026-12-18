@@ -64,3 +64,18 @@ La proximité utilise buts et passes par 90 minutes, durée moyenne et part des 
 ## Pour le CV
 
 Développement d’une application de scouting football sur huit championnats européens. Construction d’un pipeline de données, évaluation temporelle d’une régression logistique sur 1 279 observations joueur-saison, recherche de profils similaires et génération de rapports explicables avec Streamlit.
+
+## Analyse exploratoire avec Jupyter
+
+[Lire le notebook exécuté avec ses graphiques](EDA.ipynb) · [Historique de l’analyse](https://github.com/mohamed-adamkaisoum/AI-Scout-/commits/main/EDA.ipynb)
+
+L’étude couvre 2 758 observations de 2 114 joueurs dont l’horizon N+2 est écoulé. Les cinq tests chronologiques utilisent 1 279 de ces observations. Le notebook audite la couverture des matchs, distingue les absences en N+2, rééchantillonne par joueur et compare plusieurs seuils de réussite.
+
+**Résultat clé** — Ajouter les minutes de mars à juin au modèle initial fait passer le nombre de réussites de 40 à 43 sur 100 sélections. Ajouter ensuite le nombre de matchs longs ne change pas ce total. L’avantage varie selon la saison et reste à confirmer sur une nouvelle cohorte.
+
+Depuis la racine du projet après téléchargement des données, ouvrir le notebook avec les commandes suivantes. Les exports de l’application restent intacts.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-eda.txt
+.\.venv\Scripts\python.exe -m jupyterlab EDA.ipynb
+~~~
