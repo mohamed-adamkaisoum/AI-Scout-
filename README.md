@@ -121,3 +121,24 @@ Depuis la racine, avec les quatre sources téléchargées et Python 3.12 dans l�
 Les variantes logistiques à 14 variables sans cotes et à 12 variables avec cotes obtiennent respectivement 47 et 53 réussites. Ces comparaisons à paramètres fixes réutilisent les mêmes saisons. La généralisation à une nouvelle cohorte reste à évaluer. L’application reste inchangée.
 
 Le notebook exporte localement les 70 évaluations principales dans model_metrics.csv et deux classements de la cohorte 2025–26 dans model_shortlists.csv. Les indicateurs de sélection désignent les 20 premiers de chaque classement. Aucun résultat 2027–28 ne figure dans ces projections.
+
+## Optuna et budget de recrutement
+
+[Notebook 04 exécuté](04_Hyperparameter_Optimization.ipynb) · [Recherche](tuning.py) · [Tests](test_tuning.py)
+
+Depuis la racine après téléchargement des données, avec Python 3.12 dans l’environnement virtuel
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-optuna.txt
+.\.venv\Scripts\python.exe -m unittest
+.\.venv\Scripts\python.exe -m jupyterlab 04_Hyperparameter_Optimization.ipynb
+~~~
+
+Dix études de 28 essais, sept familles et trois saisons internes par essai. Chaque saison externe est évaluée après réentraînement du réglage retenu sur les cohortes disponibles. Les fichiers locaux optuna_trials.csv et optuna_results.csv contiennent les essais et les résultats externes.
+
+| Scénario | Référence logistique | Sélection Optuna |
+|---|---:|---:|
+| Sport · 14 variables | 47/100 | 41/100 |
+| Marché · 12 variables | 53/100 | 51/100 |
+
+Les références restent préférables pour ces cinq saisons. La référence avec cotes obtient 20 réussites sur 25 en limitant la liste à cinq joueurs par an, contre 53 sur 100 pour vingt joueurs. Le rappel global passe de 14,1 % à 5,3 % quand la liste est réduite. Cette analyse exploratoire ne remplace pas une validation prospective.
