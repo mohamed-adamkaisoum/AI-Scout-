@@ -58,7 +58,13 @@ def fit(data, youth, club):
         parts.append(nearest(candidates[candidates.position == role], x, center))
     if not parts:
         return candidates.head(0).assign(similarity=np.nan)
-    return pd.concat(parts).sort_values("similarity", ascending=False)
+    result = pd.concat(parts)
+    system = data.loc[data.club == club, "formation"].iloc[0]
+    result["exposure"] = 100 * result.get("system_" + system, np.nan)
+    result["fit"] = (0.8 * result.similarity + 0.2 * result.exposure).fillna(
+        result.similarity
+    )
+    return result.sort_values("fit", ascending=False)
 
 
 def report(row, peers):

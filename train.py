@@ -24,6 +24,8 @@ games = pd.read_csv(
         "home_club_id",
         "home_club_name",
         "home_club_formation",
+        "away_club_formation",
+        "away_club_id",
     ],
     low_memory=False,
 )
@@ -31,16 +33,24 @@ games = games[games.competition_id.isin(leagues) & games.season.between(2013, 20
 players = pd.read_csv(
     "players.csv.gz", usecols=["player_id", "name", "date_of_birth", "position"]
 )
-clubs = (
-    games[games.season == 2025]
-    .groupby("home_club_id")
-    .agg(
-        club=("home_club_name", "first"),
-        formation=(
-            "home_club_formation",
-            lambda x: x.value_counts().index[0] if x.count() else "ND",
-        ),
-    )
+season_games = games[games.season == 2025]
+systems = pd.concat(
+    [
+        season_games[["game_id", side + "_club_id", side + "_club_formation"]].set_axis(
+            ["game_id", "player_club_id", "system"], axis=1
+        )
+        for side in ["home", "away"]
+    ]
+)
+systems["home_club_name"] = systems.player_club_id.map(
+    season_games.groupby("home_club_id").home_club_name.first()
+)
+clubs = systems.groupby("player_club_id").agg(
+    club=("home_club_name", "first"),
+    formation=(
+        "system",
+        lambda x: x.value_counts().index[0] if x.count() else "ND",
+    ),
 )
 games = games[["game_id", "season", "competition_id"]]
 cols = [
@@ -100,6 +110,15 @@ df["position"] = df.position.replace(
     }
 ).fillna("Inconnu")
 current = matches[matches.season == 2025]
+usage = current.merge(systems, on=["game_id", "player_club_id"], validate="m:1")
+shares = usage.pivot_table(
+    index="player_id",
+    columns="system",
+    values="minutes_played",
+    aggfunc="sum",
+    fill_value=0,
+)
+shares = shares.div(shares.sum(axis=1), axis=0).add_prefix("system_")
 primary = (
     current.groupby(["player_id", "player_club_id"])
     .minutes_played.sum()
@@ -119,6 +138,7 @@ values = values[values.date.between("2025-07-01", "2026-06-30")].sort_values("da
 profiles = profiles.merge(
     values.drop_duplicates("player_id", keep="last"), how="left", on="player_id"
 )
+profiles = profiles.join(shares, on="player_id")
 profiles["value"] = profiles.market_value_in_eur / 1e6
 profiles["g90"] = 90 * profiles.goals / profiles.minutes
 profiles["a90"] = 90 * profiles.assists / profiles.minutes
