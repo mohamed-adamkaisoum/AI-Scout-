@@ -146,3 +146,25 @@ def score_lists(predictions):
                 )
             )
     return pd.DataFrame(rows)
+
+
+def keeper_predictions(field, gk, years=range(2020, 2024)):
+    base = ["age", "minutes", "apps", "average", "recent", "long_games"]
+    rows = []
+    for year in years:
+        hold = gk[gk.season.eq(year) & gk.age.le(21)]
+        if hold.empty:
+            continue
+        train = gk[gk.season <= year - 2]
+        pooled = pd.concat(
+            [field[field.season <= year - 2], train[train.age <= 21]], ignore_index=True
+        )
+        out = hold[p.KEY + ["success"]].copy()
+        for label, learn, cols in [
+            ("Global", pooled, base),
+            ("GK volume", train, base),
+            ("GK spécialisé", train, base + GK),
+        ]:
+            out[label] = forecast(learn, hold, cols)
+        rows.append(out)
+    return pd.concat(rows, ignore_index=True)
