@@ -214,3 +214,26 @@ Sur 546 observations de test dans cinq championnats, le recrutement libre de 20 
 Pour cinq attaquants par saison sans cotes, la spécialisation atteint 8 réussites sur 20 contre 5 pour le modèle global. Avec les cotes elle tombe à 6 contre 9. Les gardiens sont évalués séparément avec seulement dix observations jeunes en test. Les résultats restent exploratoires et le modèle de l’application est inchangé.
 
 Les sorties locales sont position_metrics.csv, position_predictions.csv et keeper_metrics.csv.
+
+## Learning to Rank et Ensemble Learning
+
+[Notebook 08 exécuté](08_Learning_to_Rank_and_Ensemble.ipynb) · [Fonctions de classement](ranking.py) · [Tests](test_ranking.py)
+
+Utiliser les quatre sources principales de download.py et les exports des notebooks 02, 05 et 06 (features_scout.csv, lineup_features.csv, performance_profiles.csv). Les tables spécifiques aux gardiens ne sont pas requises.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-performance.txt
+.\.venv\Scripts\python.exe -m unittest
+.\.venv\Scripts\python.exe -m jupyterlab 08_Learning_to_Rank_and_Ensemble.ipynb
+~~~
+
+Chaque saison forme un groupe de classement. La cible est le seuil de 1 500 minutes en N+2. Les résultats disponibles pour apprendre s’arrêtent à N−2. Sur quatre saisons de joueurs de champ, la référence logistique avec poste obtient 40/80 sans cotes et 42/80 avec cotes. Aucun des trois modèles de classement ne la dépasse. Les métriques incluent les précisions et NDCG à 5, 10 et 20 ainsi que MAP@20.
+
+Les ensembles apprennent à partir des prédictions hors entraînement de 2019 et des saisons suivantes. On les compare sur les trois saisons communes de 2021–22 à 2023–24, soit 407 observations.
+
+| Réussites sur 60 | Référence avec poste | Moyenne uniforme | Pondération par NDCG | Stacking |
+|---|---:|---:|---:|---:|
+| Sans cotes | 29 | 28 | 27 | 27 |
+| Avec cotes | 32 | 25 | 26 | 27 |
+
+Les sorties locales ranking_metrics.csv, ranking_scores.csv et ranking_weights.csv contiennent les métriques par saison, les scores et les poids historiques. Les ensembles appris restent vides pour 2020. Les rangs ne sont pas des probabilités. L’application reste inchangée.
