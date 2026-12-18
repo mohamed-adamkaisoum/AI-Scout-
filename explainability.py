@@ -100,3 +100,41 @@ def importance(explanation):
     return pd.Series(
         np.abs(explanation.values).mean(axis=0), index=explanation.feature_names
     ).sort_values(ascending=False)
+
+
+def historical(data, scenarios, years=range(2020, 2024)):
+    import benchmark as b
+    from sklearn.linear_model import LogisticRegression
+
+    outputs = []
+    for year in years:
+        train, test = b.split(data, year)
+        for scenario, cols in scenarios.items():
+            model = b.fit_model(LogisticRegression(max_iter=1000), train, cols)
+            values = explain(model, train, test, cols)
+            frame = test[["player_id", "season", "role", "success"]].copy()
+            frame["scenario"] = scenario
+            frame["score"] = model.predict_proba(test[cols])[:, 1]
+            frame["base_logit"] = values.base_values
+            frame[["shap_" + c for c in cols]] = values.values
+            outputs.append(classify(frame))
+    return pd.concat(outputs, ignore_index=True)
+
+
+def classify(frame, k=20):
+    if (
+        len(frame) < k
+        or frame.season.nunique() != 1
+        or frame.player_id.duplicated().any()
+        or frame.scenario.nunique() != 1
+        or frame.success.isna().any()
+        or not frame.score.between(0, 1).all()
+    ):
+        raise ValueError("One complete ranking required")
+    out = frame.sort_values(["score", "player_id"], ascending=[False, True]).copy()
+    out["rank"] = np.arange(1, len(out) + 1)
+    chosen = out["rank"] <= k
+    out["case"] = np.select(
+        [chosen & out.success, chosen, out.success], ["VP", "FP", "FN"], default="VN"
+    )
+    return out
