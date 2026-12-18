@@ -148,5 +148,3 @@ def market(frame, quotes):
     out["log_value_change"] = out.log_value - np.log(out.price_1)
     out["quote_missing"] = out.price_0.isna().astype(int)
     return out.drop(columns="asof").sort_values(KEY).reset_index(drop=True)
-
-

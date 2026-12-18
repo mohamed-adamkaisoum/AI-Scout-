@@ -79,3 +79,17 @@ Depuis la racine du projet après téléchargement des données, ouvrir le noteb
 .\.venv\Scripts\python.exe -m pip install -r requirements-eda.txt
 .\.venv\Scripts\python.exe -m jupyterlab EDA.ipynb
 ~~~
+
+## Feature engineering avancé
+
+[Notebook 02 exécuté](Feature_Engineering.ipynb) · [Transformations réutilisables](features.py) · [Tests](test_features.py)
+
+Dans le même environnement que l’EDA, lancer la commande suivante après téléchargement des données.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m jupyterlab Feature_Engineering.ipynb
+~~~
+
+Le notebook construit 21 prédicteurs supplémentaires et deux rangs par âge et poste réservés à la description. Il exporte localement features_scout.csv (3 325 observations, deux clés et 29 prédicteurs sans cible) et features_validation.csv (35 évaluations). La date de sélection est le 30 juin ou, si la saison est prolongée, le dernier match des huit ligues. En 2019–20, elle tombe le 2 août 2020.
+
+Sur cinq saisons, la référence enrichie des seules variables de marché atteint **53 réussites sur 100 sélections**, contre 45 pour un classement par cote et 43 pour la référence. Sans données de marché, l’ajout des historiques sportifs seuls atteint 47. Le modèle incluant toutes les variables atteint 48. Ces essais réutilisent les saisons explorées et demandent confirmation sur une cohorte indépendante. L’application conserve son modèle initial à huit variables.
