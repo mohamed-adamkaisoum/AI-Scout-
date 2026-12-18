@@ -93,3 +93,31 @@ Dans le même environnement que l’EDA, lancer la commande suivante après tél
 Le notebook construit 21 prédicteurs supplémentaires et deux rangs par âge et poste réservés à la description. Il exporte localement features_scout.csv (3 325 observations, deux clés et 29 prédicteurs sans cible) et features_validation.csv (35 évaluations). La date de sélection est le 30 juin ou, si la saison est prolongée, le dernier match des huit ligues. En 2019–20, elle tombe le 2 août 2020.
 
 Sur cinq saisons, la référence enrichie des seules variables de marché atteint **53 réussites sur 100 sélections**, contre 45 pour un classement par cote et 43 pour la référence. Sans données de marché, l’ajout des historiques sportifs seuls atteint 47. Le modèle incluant toutes les variables atteint 48. Ces essais réutilisent les saisons explorées et demandent confirmation sur une cohorte indépendante. L’application conserve son modèle initial à huit variables.
+
+## Entraînement et comparaison des modèles
+
+[Notebook 03 exécuté](Model_Training_and_Comparison.ipynb) · [Protocole et modèles](benchmark.py) · [Tests](test_benchmark.py)
+
+Depuis la racine, avec les quatre sources téléchargées et Python 3.12 dans l’environnement virtuel, lancer les commandes suivantes. Le notebook reconstruit les variables sans dépendre des CSV des étapes précédentes.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-ml.txt
+.\.venv\Scripts\python.exe -m unittest
+.\.venv\Scripts\python.exe -m jupyterlab Model_Training_and_Comparison.ipynb
+~~~
+
+**Réussites sur 100 places**, cinq sélections chronologiques de 20 joueurs.
+
+| Modèle | Sport (25 variables) | Sport et marché (29 variables) |
+|---|---:|---:|
+| Régression logistique | 44 | 48 |
+| Random Forest | 40 | 42 |
+| Extra Trees | 43 | 46 |
+| Gradient Boosting | 38 | 47 |
+| XGBoost | 43 | 43 |
+| LightGBM | 43 | 42 |
+| CatBoost | 39 | 45 |
+
+Les variantes logistiques à 14 variables sans cotes et à 12 variables avec cotes obtiennent respectivement 47 et 53 réussites. Ces comparaisons à paramètres fixes réutilisent les mêmes saisons. La généralisation à une nouvelle cohorte reste à évaluer. L’application reste inchangée.
+
+Le notebook exporte localement les 70 évaluations principales dans model_metrics.csv et deux classements de la cohorte 2025–26 dans model_shortlists.csv. Les indicateurs de sélection désignent les 20 premiers de chaque classement. Aucun résultat 2027–28 ne figure dans ces projections.
