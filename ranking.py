@@ -146,3 +146,64 @@ def base_predictions(data, scenarios, roles, cross):
             out["CatBoostRanker"] = cat.predict(test)
             records.append(out)
     return pd.concat(records, ignore_index=True)
+
+
+FIXED = "Moyenne"
+LEARNED = ["Pondération", "Stacking"]
+
+
+def blend(history, current):
+    """Only use labels of prior out-of-time predictions available at selection."""
+    from sklearn.linear_model import LogisticRegression
+
+    if (
+        current.season.nunique() != 1
+        or history.empty
+        or history.season.max() + 2 > current.season.min()
+        or set(history.scenario) != set(current.scenario)
+        or current.scenario.nunique() != 1
+    ):
+        raise ValueError("Unavailable labels or incompatible scenarios")
+    quality = evaluate(history, BASE).groupby("model")["NDCG@20"].mean().reindex(BASE)
+    if quality.sum() <= 0:
+        weights = pd.Series(1 / len(BASE), index=BASE)
+    else:
+        weights = quality / quality.sum()
+    model = LogisticRegression(max_iter=1000)
+    model.fit(history[BASE], history.success)
+    out = current.copy()
+    out[LEARNED[0]] = current[BASE].to_numpy() @ weights.to_numpy()
+    out[LEARNED[1]] = model.predict_proba(current[BASE])[:, 1]
+    return out, weights
+
+
+def ensembles(base):
+    keys = ["scenario", "season"]
+    if (
+        base.duplicated(keys + ["player_id"]).any()
+        or not np.isfinite(base[BASE]).all().all()
+    ):
+        raise ValueError("Missing scores or duplicate observations")
+    pct = base.copy()
+    pct[BASE] = base.groupby(keys)[BASE].rank(method="average", pct=True)
+    pct[FIXED] = pct[BASE].mean(axis=1)
+    rows, logs = [], []
+    for (scenario, year), current in pct.groupby(keys):
+        if year not in YEARS:
+            continue
+        history = pct[(pct.scenario == scenario) & (pct.season <= year - 2)]
+        if history.empty:
+            rows.append(current)
+            continue
+        out, weights = blend(history, current)
+        rows.append(out)
+        logs.append(
+            {
+                "scenario": scenario,
+                "season": year,
+                "last": history.season.max(),
+                "n": len(history),
+                **weights.to_dict(),
+            }
+        )
+    return pd.concat(rows, ignore_index=True), pd.DataFrame(logs)
