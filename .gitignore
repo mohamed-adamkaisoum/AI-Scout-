@@ -1,0 +1,5 @@
+.venv/
+*.csv.gz
+*.log
+__pycache__/
+*.csv
