@@ -1,8 +1,8 @@
 """Link player-season performance records and compute historical rates."""
 
 import unicodedata
+
 import pandas as pd
-import numpy as np
 
 KEY = ["player_id", "season"]
 BIG5 = ["GB1", "ES1", "IT1", "FR1", "L1"]
@@ -70,7 +70,9 @@ def build(tables, players, path):
         d = d[d.Season_End_Year.between(2018, 2024)].copy()
         d["fb"] = d.Url.str.extract(r"/players/([^/]+)", expand=False)
         d["season"] = d.Season_End_Year.astype(int) - 1
-        d = d.drop(columns=[c for c in cols.values() if c in d and c not in cols]).rename(columns=cols)
+        d = d.drop(
+            columns=[c for c in cols.values() if c in d and c not in cols]
+        ).rename(columns=cols)
         if name == "standard":
             links = mapping(d, players, path)
             block = d[keys + ["Pos"] + list(cols.values())]
@@ -95,3 +97,32 @@ def build(tables, players, path):
     sums["aerial_pct"] = 100 * sums.aerial_wins / duels.where(duels >= 10)
     return sums.reset_index()
 
+
+AVAILABILITY = ["reported_events", "reported_days"]
+
+
+def availability(frame, events):
+    """Count dated reports and union of documented days in a trailing year."""
+    dates = events[["player_id", "from_date", "end_date"]].copy()
+    for col in ["from_date", "end_date"]:
+        dates[col] = pd.to_datetime(dates[col], errors="coerce")
+    dates = dates.dropna(subset=["from_date"]).drop_duplicates()
+    rows = frame[KEY + ["deadline"]].merge(dates, on="player_id")
+    rows = rows.loc[rows.from_date <= rows.deadline].copy()
+    rows["begin"] = rows.deadline - pd.Timedelta(days=364)
+    starts = rows[rows.from_date >= rows.begin].groupby(KEY).size()
+    # Missing end dates contribute to event counts only.
+    days = rows[rows.end_date.notna()].copy()
+    days["lo"] = days[["begin", "from_date"]].max(axis=1)
+    days["hi"] = days[["deadline", "end_date"]].min(axis=1)
+    days = days[days.hi >= days.lo].sort_values(KEY + ["lo", "hi"])
+    days["last"] = days.groupby(KEY).hi.cummax()
+    previous = days.groupby(KEY)["last"].shift() + pd.Timedelta(days=1)
+    days["lo"] = days.lo.where(previous.isna() | (days.lo >= previous), previous)
+    days["duration"] = ((days.hi - days.lo).dt.days + 1).clip(lower=0)
+    totals = days.groupby(KEY).duration.sum()
+    out = frame.join(starts.rename("reported_events"), on=KEY).join(
+        totals.rename("reported_days"), on=KEY
+    )
+    out[AVAILABILITY] = out[AVAILABILITY].fillna(0).astype(int)
+    return out
