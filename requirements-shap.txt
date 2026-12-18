@@ -1,0 +1,2 @@
+-r requirements-performance.txt
+shap==0.54.1
