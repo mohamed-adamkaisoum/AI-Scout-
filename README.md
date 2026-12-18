@@ -1,28 +1,66 @@
-# AI Scout
+# AI Scout · Football analytics
 
-Prototype de détection de jeunes footballeurs. Depuis PowerShell dans ce dossier, lancer le tableau de bord déjà préparé avec
+**Quels jeunes joueurs encore peu utilisés pourraient s’installer durablement en première division ?**
 
-```powershell
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.address localhost
-```
+Application de recrutement en français construite avec Python, pandas, scikit-learn et Streamlit. Elle permet de passer d’une liste de joueurs à une fiche d’observation argumentée. Le modèle estime le temps de jeu futur au moyen d’une cible binaire. Le talent individuel reste à évaluer sur le terrain.
 
-## Reproduire le calcul sous Windows avec Python 3.12
+**2025–26** · 3 249 joueurs adultes avec au moins 270 minutes · 148 clubs · 310 candidats de 18 à 21 ans · 303 candidats avec une cote disponible.
 
-```powershell
+## Résultats historiques
+
+Chaque méthode sélectionne 20 joueurs en fin de saison. Une réussite correspond à au moins 1 500 minutes en championnat pendant la saison N+2, dans les huit ligues observées.
+
+| Saison de sélection | Candidats | Réussites totales | Modèle / 20 | Minutes seules / 20 | ROC AUC | AP | Brier |
+|---|---:|---:|---:|---:|---:|---:|---:|
+|2019–20|237|81|8|8|0,558|0,405|0,231|
+|2020–21|264|69|13|10|0,696|0,472|0,178|
+|2021–22|240|62|8|8|0,653|0,378|0,184|
+|2022–23|269|84|7|3|0,602|0,382|0,211|
+|2023–24|269|81|7|11|0,620|0,405|0,203|
+
+**Précision à 20 de 43 % contre 40 %** sur cinq saisons, pour un taux de réussite global de 377/1 279 (29,5 %). La version initiale sans les deux variables d’utilisation supplémentaires obtenait 40 %. Deux saisons gagnées, deux égalités, une défaite. L’écart est fragile et les mêmes joueurs peuvent revenir. Ces saisons ont servi à explorer les variables. Une nouvelle cohorte indépendante est nécessaire pour confirmer le gain.
+
+La ROC AUC moyenne de 0,626 mesure la capacité à ordonner les cas positifs devant les négatifs. AP désigne la précision moyenne sur la courbe précision-rappel. Brier mesure l’erreur quadratique des probabilités. La calibration par poste reste à étudier.
+
+## Reproduire sous Windows
+
+Python 3.12, Git et curl doivent être disponibles. Les données ne sont pas versionnées.
+
+~~~powershell
+git clone https://github.com/mohamed-adamkaisoum/AI-Scout-.git
+Set-Location AI-Scout-
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest -v
 .\.venv\Scripts\python.exe download.py
 .\.venv\Scripts\python.exe train.py
-```
+.\.venv\Scripts\python.exe smoke.py
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8517
+~~~
 
-[Source et état des mises à jour](https://github.com/dcaribou/transfermarkt-datasets). Les trois fichiers téléchargés sont conservés localement. Vérifier les conditions de réutilisation avant diffusion.
+[Source Transfermarkt via dcaribou](https://github.com/dcaribou/transfermarkt-datasets). Les quatre tables sont players, appearances, games et player_valuations. Comparer les empreintes de Get-FileHash *.gz avec SHA256SUMS pour identifier un changement de données. Les téléchargements dépendent de la disponibilité de la source. Vérifier les conditions avant réutilisation ou diffusion.
 
-## Lecture
+## Méthode
 
-Une ligne représente un joueur sur une saison. On additionne les minutes en première division en France, Allemagne, Italie, Espagne, Angleterre, Belgique, aux Pays-Bas et au Portugal. En cas de transfert, le pays affiché est celui où le joueur a cumulé le plus de minutes. Le poste provient de la fiche disponible et peut avoir changé.
+- **Population** — Premières divisions d’Allemagne, Angleterre, Belgique, Espagne, France, Italie, Pays-Bas et Portugal. Une ligne par joueur et saison. Les minutes sont cumulées entre clubs. Le club et le championnat principaux sont ceux où le joueur a joué le plus.
+- **Candidats** — 18 à 21 ans au 30 juin, 270 à 1 499 minutes. Les joueurs déjà installés, les mineurs et les joueurs hors périmètre sont exclus du classement.
+- **Validation temporelle** — Pour chaque saison N, entraînement depuis 2013–14 jusqu’à N−2 inclus. Standardisation ajustée sur les données d’entraînement puis régression logistique. La projection de juin 2026 vise la saison 2027–28.
+- **Variables** — Âge, minutes, matchs, minutes par match, buts, passes décisives, minutes de mars à juin et nombre de matchs d’au moins 60 minutes. Le modèle ne voit ni les cotes ni la fiche actuelle du club. La position de la fiche sert aux comparaisons et peut avoir évolué.
+- **Biais** — Un départ vers une autre ligue, une blessure ou une donnée absente peut compter comme un échec. Le temps de jeu dépend de la concurrence et de l’entraîneur. Les indicateurs offensifs décrivent mal certains postes.
 
-On retient les joueurs âgés de 18 à 21 ans au 30 juin en fin de saison avec 270 à 1 499 minutes. La cible est de jouer au moins 1 500 minutes dans ces ligues pendant la saison N+2. Une absence de la base compte comme un échec, même en cas de réussite ailleurs. Les blessures, la concurrence et les choix des entraîneurs influencent cette mesure.
+## Parcours recruteur
 
-Pour prédire à la fin de la saison N, les exemples commencent en 2013–14 et vont jusqu’à N−2 inclus. Les variables sont standardisées sur cet historique. Le score est la sortie de la régression logistique multipliée par 100. Sa calibration reste à vérifier. Chaque test compare deux listes de 20 sur la même population. Un joueur peut revenir plusieurs saisons.
+| Module | Méthode et interprétation |
+|---|---|
+| Talent Radar | Classement par sortie du modèle × 100, filtres et export CSV. |
+| Hidden Gems | Écart entre percentiles de projection et de cote au même poste. Dernière estimation disponible entre juillet 2025 et juin 2026. Les valeurs absentes sont exclues. Hypothèse de sous-évaluation à vérifier. |
+| Player Comparison | Comparaison de deux profils de la base avec totaux, volumes et ratios par 90 minutes. |
+| Player Similarity | Référence de 23 ans ou plus avec au moins 1 800 minutes. Recherche des dix jeunes les plus proches au même poste. |
+| Club Fit | 80 % de proximité avec le profil moyen du poste parmi les joueurs à 900 minutes ou plus du club principal et 20 % de part des minutes dans son système dominant. Les joueurs du club sont exclus. Pondération exploratoire sans validation sur les transferts. |
+| AI Scouting Report | Rapport Markdown généré par règles. Les trois contributions principales sont les variables standardisées multipliées par leurs coefficients, en log-odds. Ces effets ne démontrent aucune causalité. |
 
-Prochaine expérience envisagée : ajouter les titularisations et la progression des minutes sur les derniers mois, puis mesurer le gain sur une nouvelle saison réservée au test.
+La proximité utilise buts et passes par 90 minutes, durée moyenne et part des matchs de 60 minutes ou plus. Les ratios offensifs sont ramenés vers la moyenne du poste avec un poids individuel de minutes / (minutes + 450). Après standardisation par poste, la proximité vaut 100 / (1 + distance quadratique moyenne racine). La formation est celle déclarée au début du match. Elle ne décrit ni les changements tactiques ni le pressing.
+
+## Pour le CV
+
+Développement d’une application de scouting football sur huit championnats européens. Construction d’un pipeline de données, évaluation temporelle d’une régression logistique sur 1 279 observations joueur-saison, recherche de profils similaires et génération de rapports explicables avec Streamlit.
