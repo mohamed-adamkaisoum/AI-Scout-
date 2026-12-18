@@ -191,3 +191,26 @@ La comparaison porte sur 546 observations de joueurs de champ en test, avec 20 c
 | Marché | 38 | 38 | 42 | 37 | 42 |
 
 Le gain avec les rangs doit être confirmé sur une nouvelle cohorte. Les données récentes étant partielles, ces indicateurs ne sont pas appliqués à la sélection 2025–26. Le périmètre diffère des notebooks précédents.
+
+## Modèles par poste
+
+[Notebook 07 exécuté](07_Position_Specific_Models.ipynb) · [Modèles](position_models.py) · [Tests](test_positions.py)
+
+Reprendre l’environnement du notebook 06. Les notebooks 02, 05 et 06 génèrent respectivement features_scout.csv, lineup_features.csv et performance_profiles.csv. Les données de départ de train.py doivent rester disponibles. Les [deux tables FBref des gardiens](https://github.com/JaseZiv/worldfootballR_data/releases/tag/fb_big5_advanced_season_stats) sont téléchargées séparément.
+
+~~~powershell
+.\.venv\Scripts\python.exe download_keepers.py
+.\.venv\Scripts\python.exe -m unittest
+.\.venv\Scripts\python.exe -m jupyterlab 07_Position_Specific_Models.ipynb
+~~~
+
+Sur 546 observations de test dans cinq championnats, le recrutement libre de 20 joueurs par saison donne les résultats suivants de 2020–21 à 2023–24.
+
+| Réussites sur 80 | Global | Global avec poste | Séparé par poste | Spécialisé avec cinq indicateurs |
+|---|---:|---:|---:|---:|
+| Sans cotes | 36 | 40 | 34 | 35 |
+| Avec cotes | 42 | 42 | 34 | 39 |
+
+Pour cinq attaquants par saison sans cotes, la spécialisation atteint 8 réussites sur 20 contre 5 pour le modèle global. Avec les cotes elle tombe à 6 contre 9. Les gardiens sont évalués séparément avec seulement dix observations jeunes en test. Les résultats restent exploratoires et le modèle de l’application est inchangé.
+
+Les sorties locales sont position_metrics.csv, position_predictions.csv et keeper_metrics.csv.
