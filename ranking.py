@@ -79,3 +79,70 @@ def summary(results):
     return means.rename(columns={"AP@20": "MAP@20"}).sort_values(
         ["scenario", "hits", "NDCG@20"], ascending=[True, False, False]
     )
+
+
+def base_predictions(data, scenarios, roles, cross):
+    from lightgbm import LGBMRanker
+    from xgboost import XGBRanker
+    from catboost import CatBoostRanker
+    from sklearn.impute import SimpleImputer
+
+    records = []
+    for year in range(min(YEARS) - 1, max(YEARS) + 1):
+        history, hold = b.split(data, year)
+        history = history.sort_values(["season", "player_id"])
+        group = history.groupby("season", sort=True).size().to_numpy()
+        y = history.success.to_numpy(dtype=int)
+        for scenario, columns in scenarios.items():
+            cols = columns + roles
+            if set(cols + cross).intersection(
+                ["success", "future", "player_id", "season"]
+            ):
+                raise ValueError("Invalid ranking input")
+            out = hold[["season", "player_id", "role", "success"]].assign(
+                scenario=scenario
+            )
+            out["Global + poste"] = pm.forecast(history, hold, cols)
+            out["Interactions"] = pm.forecast(history, hold, cols + cross)
+            imputer = SimpleImputer(strategy="median").set_output(transform="pandas")
+            x = imputer.fit_transform(history[cols])
+            test = imputer.transform(hold[cols])
+            params = dict(
+                n_estimators=80,
+                learning_rate=0.05,
+                max_depth=3,
+                n_jobs=2,
+                random_state=b.SEED,
+            )
+            light = LGBMRanker(
+                objective="lambdarank",
+                num_leaves=8,
+                min_child_samples=10,
+                lambdarank_truncation_level=23,
+                verbosity=-1,
+                **params,
+            )
+            light.fit(x, y, group=group)
+            out["LambdaRank"] = light.predict(test)
+            xgb = XGBRanker(
+                objective="rank:ndcg",
+                lambdarank_pair_method="topk",
+                lambdarank_num_pair_per_sample=20,
+                **params,
+            )
+            xgb.fit(x, y, group=group)
+            out["XGBRanker"] = xgb.predict(test)
+            cat = CatBoostRanker(
+                loss_function="YetiRank",
+                iterations=80,
+                learning_rate=0.05,
+                depth=3,
+                thread_count=2,
+                random_seed=b.SEED,
+                verbose=False,
+                allow_writing_files=False,
+            )
+            cat.fit(x, y, group_id=history.season.to_numpy())
+            out["CatBoostRanker"] = cat.predict(test)
+            records.append(out)
+    return pd.concat(records, ignore_index=True)
