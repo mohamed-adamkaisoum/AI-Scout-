@@ -56,3 +56,76 @@ def evaluate(test, scores):
         "AP": average_precision_score(y, p),
         "Brier": brier_score_loss(y, p),
     }
+
+
+def models():
+    from sklearn.ensemble import (
+        ExtraTreesClassifier,
+        RandomForestClassifier,
+        GradientBoostingClassifier,
+    )
+    from sklearn.linear_model import LogisticRegression
+    from lightgbm import LGBMClassifier
+    from xgboost import XGBClassifier
+    from catboost import CatBoostClassifier
+
+    forest = dict(n_estimators=150, min_samples_leaf=6, random_state=SEED, n_jobs=2)
+    boost = dict(n_estimators=100, learning_rate=0.05, max_depth=3, random_state=SEED)
+    return {
+        "Logistique": LogisticRegression(max_iter=1000),
+        "Random Forest": RandomForestClassifier(**forest),
+        "Extra Trees": ExtraTreesClassifier(**forest),
+        "Gradient Boosting": GradientBoostingClassifier(**boost),
+        "XGBoost": XGBClassifier(**boost, n_jobs=2, eval_metric="logloss"),
+        "LightGBM": LGBMClassifier(**boost, num_leaves=8, verbosity=-1, n_jobs=2),
+        "CatBoost": CatBoostClassifier(
+            iterations=100,
+            learning_rate=0.05,
+            depth=3,
+            random_seed=SEED,
+            thread_count=2,
+            verbose=False,
+            allow_writing_files=False,
+        ),
+    }
+
+
+def fit_model(estimator, train, cols):
+    from sklearn.base import clone
+    from sklearn.pipeline import make_pipeline
+    from sklearn.impute import SimpleImputer
+    from sklearn.preprocessing import StandardScaler
+
+    if set(cols).intersection(KEY + ["success", "future", "position"]):
+        raise ValueError("Unsafe predictor")
+    impute = SimpleImputer(strategy="median").set_output(transform="pandas")
+    scale = StandardScaler().set_output(transform="pandas")
+    model = make_pipeline(impute, scale, clone(estimator))
+    model.fit(train[cols], train.success)
+    return model
+
+
+def compare(data, cols, estimators):
+    records, predictions = [], []
+    for year in YEARS:
+        train, test = split(data, year)
+        for name, estimator in estimators.items():
+            model = fit_model(estimator, train, cols)
+            scores = model.predict_proba(test[cols])[:, 1]
+            records.append(dict(year=year, model=name, **evaluate(test, scores)))
+            predictions.append(test[KEY + ["success"]].assign(model=name, score=scores))
+    return pd.DataFrame(records), pd.concat(predictions, ignore_index=True)
+
+
+def summary(results):
+    return (
+        results.groupby("model")
+        .agg(
+            {
+                key: "sum" if key == "hits" else "mean"
+                for key in results.columns
+                if key not in ["year", "model"]
+            }
+        )
+        .sort_values(["hits", "AP"], ascending=False)
+    )
