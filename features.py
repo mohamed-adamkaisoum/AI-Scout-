@@ -89,3 +89,64 @@ def production(frame):
         out[name + "_n"] = peers.minutes.transform("size")
     out.loc[out.role_n < 10, ROLE] = np.nan
     return out
+
+
+HISTORY = [
+    "minutes_lag1",
+    "minutes_lag2",
+    "minutes_change",
+    "apps_change",
+    "prior_seasons",
+    "prior_minutes",
+]
+MARKET = ["log_value", "value_age_days", "log_value_change", "quote_missing"]
+
+
+def history(frame, stats):
+    """Use all earlier appearances, including non-eligible seasons."""
+    out = frame.copy()
+    for lag in [1, 2]:
+        prev = stats[KEY + ["minutes", "apps"]].copy()
+        prev["season"] += lag
+        prev = prev.rename(columns={c: f"{c}_lag{lag}" for c in ["minutes", "apps"]})
+        out = out.merge(prev, on=KEY, how="left", validate="1:1")
+    out["minutes_change"] = out.minutes - out.minutes_lag1
+    out["apps_change"] = out.apps - out.apps_lag1
+    ordered = stats.sort_values(KEY).copy()
+    groups = ordered.groupby("player_id")
+    ordered["prior_seasons"] = groups.cumcount()
+    ordered["prior_minutes"] = groups.minutes.cumsum() - ordered.minutes
+    return out.merge(
+        ordered[KEY + ["prior_minutes", "prior_seasons"]],
+        on=KEY,
+        how="left",
+        validate="1:1",
+    )
+
+
+def market(frame, quotes):
+    prices = quotes[["player_id", "date", "market_value_in_eur"]].copy()
+    prices["market_value_in_eur"] = prices.market_value_in_eur.astype(float)
+    prices["date"] = pd.to_datetime(prices.date)
+    prices = prices[prices.market_value_in_eur.gt(0)].sort_values("date")
+    out = frame.copy()
+    for lag in [0, 1]:
+        out["asof"] = out.deadline - pd.DateOffset(years=lag)
+        out = pd.merge_asof(
+            out.sort_values("asof"),
+            prices,
+            by="player_id",
+            left_on="asof",
+            right_on="date",
+            direction="backward",
+            tolerance=pd.Timedelta(days=364),
+        )
+        out[f"quote_date_{lag}"] = out.pop("date")
+        out[f"price_{lag}"] = out.pop("market_value_in_eur")
+    out["value_age_days"] = (out.deadline - out.quote_date_0).dt.days.astype(float)
+    out["log_value"] = np.log(out.price_0)
+    out["log_value_change"] = out.log_value - np.log(out.price_1)
+    out["quote_missing"] = out.price_0.isna().astype(int)
+    return out.drop(columns="asof").sort_values(KEY).reset_index(drop=True)
+
+
