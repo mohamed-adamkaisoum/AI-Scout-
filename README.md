@@ -1,5 +1,7 @@
 # AI Scout · Football analytics
 
+**[Déploiement Docker et PostgreSQL avec accès recruteur](DEPLOYMENT.md)** · Guide de lancement, création des comptes, tests et publication HTTPS temporaire.
+
 **Quels jeunes joueurs encore peu utilisés pourraient s’installer durablement en première division ?**
 
 La [plateforme React, TypeScript et Tailwind CSS](web/README.md) utilise FastAPI pour classer les joueurs et expliquer chaque projection. Une application Streamlit est également disponible. Le modèle estime la probabilité de franchir un seuil de temps de jeu futur. Le talent individuel reste à évaluer sur le terrain.
