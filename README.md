@@ -6,6 +6,12 @@ Application de recrutement en français construite avec Python, pandas, scikit-l
 
 **2025–26** · 3 249 joueurs adultes avec au moins 270 minutes · 148 clubs · 310 candidats de 18 à 21 ans · 303 candidats avec une cote disponible.
 
+## Pipeline et API FastAPI
+
+[Guide de lancement et exemples](API.md) · [Documentation interactive locale](http://127.0.0.1:8000/docs)
+
+Le pipeline prépare les sources, valide les trois variantes dans MLflow et publie 930 prédictions vérifiées. L’API propose le classement, les profils, les explications et la prédiction à la demande. Les mises à jour sont chargées sans redémarrage.
+
 ## Résultats historiques
 
 Chaque méthode sélectionne 20 joueurs en fin de saison. Une réussite correspond à au moins 1 500 minutes en championnat pendant la saison N+2, dans les huit ligues observées.
