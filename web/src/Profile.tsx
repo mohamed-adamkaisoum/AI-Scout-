@@ -129,7 +129,7 @@ export function Profile({
           <Face p={p} />
           <div className="flex-1">
             <h2>{p.name}</h2>
-            <div>{p.club}</div>
+            <div>{p.latest_club ?? p.club}</div>
           </div>
           <button
             aria-label="Favori du profil"
@@ -140,10 +140,18 @@ export function Profile({
           </button>
         </div>
         <div className="mt-5 flex gap-2 items-center">
-          <span>{p.position}</span> · {p.age} ans · {p.league}
+          <span>{p.position}</span> · {p.age_today ?? p.age} ans ·{" "}
+          {p.latest_club ? (p.latest_league ?? "—") : p.league}
         </div>
       </div>
       <div className="p-5">
+        <details className="text-sm text-slate-600 mb-3">
+          <summary className="cursor-pointer">
+            Club et transferts ·{" "}
+            {p.club_date?.split("-").reverse().join("/") ?? "Historique"}
+          </summary>
+          <ClubInfo p={p} />
+        </details>
         <div className="flex justify-between items-center">
           <strong>Score AI</strong>
           <b className="text-2xl text-emerald-700">{percent(p.probability)}</b>
@@ -219,6 +227,37 @@ function ResultView({ result }: { result: Result }) {
     </>
   );
 }
+function ClubInfo({ p }: { p: Player }) {
+  return (
+    <div className="py-2 leading-6">
+      <div>
+        Dernier club connu · {p.latest_club ?? "—"}{" "}
+        {p.confirmation && (
+          <a
+            className="underline text-emerald-700"
+            href={p.confirmation}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Source officielle
+          </a>
+        )}
+      </div>
+      <div>
+        Valeur publiée ·{" "}
+        {p.market ? (p.market / 1e6).toLocaleString("fr") + " M€" : "—"}
+      </div>
+      <div>
+        Saison analysée · {p.club} · {p.age} ans
+      </div>
+      {p.moves?.map(([when, from, to], i) => (
+        <div key={i} className="border-t border-slate-100">
+          {when.split("-").reverse().join("/")} · {from} → {to}
+        </div>
+      ))}
+    </div>
+  );
+}
 export function Report({ p }: { p: Player }) {
   const [result, set] = useState<Result>(),
     [error, fail] = useState("");
@@ -230,11 +269,13 @@ export function Report({ p }: { p: Player }) {
   return (
     <>
       <h2>{p.name}</h2>
-      {p.club} · {p.position} · {p.age} ans
+      {p.position} · {p.age_today ?? p.age} ans
+      <ClubInfo p={p} />
       <p className="my-4">
         {p.minutes} minutes en {p.apps} matchs dont {p.long_games} d’au moins
         une heure. {p.recent} minutes entre mars et juin. {p.goals} buts et{" "}
-        {p.assists} passes décisives. Valeur estimée {p.value ?? "—"} M€.
+        {p.assists} passes décisives. Valeur de la saison analysée{" "}
+        {p.value ?? "—"} M€.
       </p>
       {result ? (
         <>

@@ -1,4 +1,12 @@
 export type Player = {
+  latest_club?: string;
+  latest_league?: string;
+  club_date?: string;
+  age_today?: number;
+  photo?: string;
+  market?: number;
+  confirmation?: string;
+  moves?: [string, string, string][];
   player_id: number;
   name: string;
   position: string;
@@ -21,7 +29,7 @@ export type Player = {
 };
 export type Reference = Pick<
   Player,
-  "name" | "club" | "position" | "player_id"
+  "name" | "club" | "position" | "player_id" | "latest_club"
 >;
 type Listing = {
   season: number;
@@ -54,6 +62,12 @@ export async function load() {
       season: number;
       clubs: string[];
       references: Reference[];
+      updates: {
+        source_date: string | null;
+        checked_at: string | null;
+        transfer_date: string | null;
+        stale: boolean;
+      };
       profiles: Player[];
     }>("scouting"),
     api<Listing>("players?limit=100"),
@@ -75,7 +89,7 @@ export async function load() {
       Math.abs(extra.score - p.probability) > 0.00001
     )
       throw Error("Synchronisez profiles.csv avec le modèle publié.");
-    return { ...extra, ...p };
+    return { ...extra, ...p, image_url: extra.photo || extra.image_url };
   });
   return { ...catalog, rows, season: page.season, target: page.target_season };
 }

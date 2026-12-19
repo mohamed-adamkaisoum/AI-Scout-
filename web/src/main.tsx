@@ -76,13 +76,14 @@ function Comparison({ rows, p }: { rows: Player[]; p: Player }) {
                 </option>
               ))}
             </select>
-            {x.club}
+            {x.latest_club ?? x.club}
           </div>
         ))}
       </div>
       {Object.entries({
         position: "Poste",
-        age: "Âge",
+        age: "Âge en fin de saison",
+        club: "Club de la saison",
         probability: "Score AI",
         minutes: "Minutes",
         apps: "Matchs",
@@ -182,9 +183,13 @@ function App({ data }: { data: Data }) {
         (tab !== 2 || fav.includes(p.player_id)) &&
         (!special || matches?.has(p.player_id)) &&
         (!age || p.age === +age) &&
-        (!league || league === p.league) &&
+        (!league ||
+          league ===
+            (p.latest_club ? (p.latest_league ?? "Autre") : p.league)) &&
         (!pos || pos === p.position) &&
-        norm(p.name + " " + p.club).includes(norm(query.trim())),
+        norm([p.name, p.club, p.latest_club].join(" ")).includes(
+          norm(query.trim()),
+        ),
     )
     .sort((x, y) =>
       sort === "Minutes"
@@ -199,10 +204,24 @@ function App({ data }: { data: Data }) {
   const active = visible.includes(selected) ? selected : visible[0];
   function csv() {
     const values = [
-      ["Nom", "Club", "Poste", "Âge", "Minutes", "Score AI (%)", titles[tab]],
+      [
+        "Nom",
+        "Dernier club connu",
+        "Date club",
+        "Club de la saison",
+        "Âge actuel",
+        "Poste",
+        "Âge fin de saison",
+        "Minutes",
+        "Score AI (%)",
+        titles[tab],
+      ],
       ...list.map((p) => [
         p.name,
+        p.latest_club ?? "",
+        p.club_date ?? "",
         p.club,
+        p.age_today ?? "",
         p.position,
         p.age,
         p.minutes,
@@ -218,7 +237,14 @@ function App({ data }: { data: Data }) {
             values
               .map((line) =>
                 line
-                  .map((x) => '"' + String(x).replaceAll('"', '""') + '"')
+                  .map(
+                    (x) =>
+                      '"' +
+                      String(x)
+                        .replace(/^([=+@-])/, "'$1")
+                        .replaceAll('"', '""') +
+                      '"',
+                  )
                   .join(";"),
               )
               .join("\n"),
@@ -327,6 +353,32 @@ function App({ data }: { data: Data }) {
               </>
             )}
           </div>
+          <details className="mb-4 text-sm text-slate-600">
+            <summary className="cursor-pointer">
+              <span
+                className={
+                  data.updates.stale ? "text-amber-800" : "text-emerald-700"
+                }
+              >
+                {data.updates.source_date
+                  ? "Derniers clubs connus · Base du " +
+                    data.updates.source_date.split("-").reverse().join("/") +
+                    (data.updates.stale ? " · Source ancienne" : "")
+                  : "Clubs historiques · Actualisation en attente"}
+              </span>
+            </summary>
+            <p className="mt-2">
+              Dernière vérification{" "}
+              {data.updates.checked_at
+                ? new Date(data.updates.checked_at).toLocaleString("fr")
+                : "en attente"}
+              . Transferts recensés jusqu’au {data.updates.transfer_date ?? "—"}
+              . Les confirmations officielles plus récentes figurent dans les
+              fiches. La recherche accepte aussi le club historique. L’âge du
+              tableau, les statistiques, les pépites et les analyses tactiques
+              concernent la saison {season(data.season)}.
+            </p>
+          </details>
           {tab === 3 ? (
             <Comparison rows={rows} p={selected} />
           ) : tab === 6 ? (
@@ -353,7 +405,7 @@ function App({ data }: { data: Data }) {
                     {tab === 4
                       ? references.map((x) => (
                           <option key={x.player_id} value={x.player_id}>
-                            {x.name} · {x.club} · {x.position}
+                            {x.name} · {x.latest_club ?? x.club} · {x.position}
                           </option>
                         ))
                       : clubs.map((x) => <option key={x}>{x}</option>)}
@@ -382,7 +434,13 @@ function App({ data }: { data: Data }) {
                           "Ligues",
                           league,
                           l,
-                          unique(rows.map((p) => p.league)),
+                          unique(
+                            rows.map((p) =>
+                              p.latest_club
+                                ? (p.latest_league ?? "Autre")
+                                : p.league,
+                            ),
+                          ),
                         ],
                         ["Tri", sort, order, ["Classement", "Minutes", "Âge"]],
                       ] as const
@@ -433,7 +491,9 @@ function App({ data }: { data: Data }) {
                           <Face p={p} />
                           <span className="truncate pr-2">
                             <strong>{p.name}</strong>
-                            <small className="block truncate">{p.club}</small>
+                            <small className="block truncate">
+                              {p.latest_club ?? p.club}
+                            </small>
                           </span>
                         </button>
                         <span>
