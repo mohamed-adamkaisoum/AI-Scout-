@@ -4,3 +4,10 @@
 __pycache__/
 *.csv
 performance_data/
+
+# Local MLflow store and generated model files
+.mlflow/
+mlruns/
+mlartifacts/
+mlflow.db*
+.ipynb_checkpoints/

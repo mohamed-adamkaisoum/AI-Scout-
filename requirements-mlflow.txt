@@ -1,0 +1,3 @@
+-r requirements-shap.txt
+mlflow==3.18.2
+skops==0.16.0
