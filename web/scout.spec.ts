@@ -3,6 +3,30 @@ test.use({
   channel: process.env.CHANNEL || "chrome",
   baseURL: "http://127.0.0.1:5173",
 });
+test("Dernier club et saison de référence restent distincts", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const [name, club] of [
+    ["Endrick", "Olympique Lyon"],
+    ["Carlos Espí", "Levante UD"],
+  ]) {
+    await page.getByRole("searchbox").fill(name);
+    const row = page.locator(".row").first();
+    await expect(row).toBeVisible();
+    await page.getByText(/Club et transferts/).click();
+    const info = page.locator(".profile details");
+    await expect(info).toContainText("Saison analysée · " + club);
+    const response = await page.request.get("/v1/scouting");
+    const { profiles } = await response.json();
+    const current = profiles.find(
+      (p: { player_id: number }) =>
+        p.player_id === (name === "Endrick" ? 971570 : 1063338),
+    );
+    await expect(row).toContainText(current.latest_club || club);
+    await page.getByText(/Club et transferts/).click();
+  }
+});
 test("Radar, favoris, rapport et comparaison", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("searchbox").fill("Mokio");
