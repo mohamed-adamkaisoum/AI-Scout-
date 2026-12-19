@@ -253,3 +253,27 @@ Conserver les sources principales de download.py et les exports features_scout.c
 LinearExplainer vérifie les 310 scores du modèle 2025–26 de l’application et 1 092 scores hors entraînement produits par les deux références avec poste. Chaque fenêtre utilise son propre historique. Les contributions sont additives en log-odds. Les variables corrélées peuvent partager le même signal. Les contributions expliquent le calcul et ne démontrent aucune causalité.
 
 Le notebook contient un graphique d’importance globale, un beeswarm, une fiche waterfall modifiable via joueur_id, une comparaison des erreurs de sélection et une analyse des écarts au rang 20. Les exports shap_app.csv et shap_historical.csv restent locaux. Pour la promotion 2025–26, les résultats 2027–28 sont encore inconnus.
+
+## MLflow et suivi des expériences
+
+[Notebook 10 exécuté](10_MLflow_Experiment_Tracking.ipynb) · [Entraînements](experiment_runs.py) · [Registre](model_registry.py) · [Archives](archive_runs.py) · [Tests](test_tracking.py)
+
+Avec Python 3.12 dans l’environnement virtuel du projet, depuis la racine, télécharger les sources si elles sont absentes puis exécuter le notebook.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-mlflow.txt
+.\.venv\Scripts\python.exe download.py
+.\.venv\Scripts\python.exe -m jupyterlab 10_MLflow_Experiment_Tracking.ipynb
+~~~
+
+Pour consulter les résultats, lancer le serveur dans un deuxième terminal puis ouvrir [MLflow local](http://127.0.0.1:5058).
+
+~~~powershell
+.\.venv\Scripts\python.exe tracking.py
+~~~
+
+- **AI Scout - validation temporelle** contient trois exécutions principales, quinze fenêtres annuelles et trois entraînements finaux. Dans Experiments, filtrer avec `tags.kind = 'backtest'` puis comparer les courbes annual_hits. Les manifestes conservent les empreintes des sources et du code, les variables et les versions des dépendances.
+- **Models** contient les pipelines AI-Scout-Application, AI-Scout-Sport et AI-Scout-Marche. Chaque version est rechargée par URI. Le tag verified confirme que les deux colonnes de probabilités sont reproduites sur 310 candidats. La colonne 1 correspond au seuil de 1 500 minutes. Aucun déploiement automatique.
+- **AI Scout - archives** importe les CSV agrégés des notebooks 02 à 08 lorsqu’ils existent. La première exécution complète a importé 663 lignes en 99 groupes, dont 280 essais Optuna. Ces résultats historiques ont des périmètres différents.
+
+Les empreintes permettent de réutiliser les entraînements terminés. Pour répéter volontairement une expérience, utiliser force=True dans backtest. Le stockage SQLite et les artefacts sont locaux dans .mlflow et exclus du dépôt. Le serveur sert à consulter les résultats. Les entraînements sont exécutés dans Jupyter.
