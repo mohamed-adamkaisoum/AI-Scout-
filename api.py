@@ -4,9 +4,11 @@ import json
 import unicodedata
 from threading import Lock
 from typing import Literal
+
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
 from inference import LIVE, predict
 
 Variant = Literal["application", "sport", "marche"]

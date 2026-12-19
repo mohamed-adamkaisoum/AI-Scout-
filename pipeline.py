@@ -4,9 +4,13 @@ import argparse
 import logging
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from filelock import FileLock
+
 from inference import LIVE, ROOT, predict, publish
+
+logger = logging.getLogger(__name__)
 
 
 def sources(fetch=False):
@@ -41,27 +45,27 @@ def export_model(uri, cols, metrics):
     imputer, scaler, logistic = pipe.steps
     features = {}
     for i, key in enumerate(cols):
-        features[key] = dict(
-            median=float(imputer[1].statistics_[i]),
-            mean=float(scaler[1].mean_[i]),
-            scale=float(scaler[1].scale_[i]),
-            weight=float(logistic[1].coef_[0, i]),
-        )
-    return dict(
-        uri=uri,
-        features=features,
-        intercept=float(logistic[1].intercept_[0]),
-        validation={k: metrics[k] for k in ["precision_at_20", "roc_auc", "brier"]},
-    )
+        features[key] = {
+            "median": float(imputer[1].statistics_[i]),
+            "mean": float(scaler[1].mean_[i]),
+            "scale": float(scaler[1].scale_[i]),
+            "weight": float(logistic[1].coef_[0, i]),
+        }
+    return {
+        "uri": uri,
+        "features": features,
+        "intercept": float(logistic[1].intercept_[0]),
+        "validation": {k: metrics[k] for k in ["precision_at_20", "roc_auc", "brier"]},
+    }
 
 
 def build(fetch=False, force=False):
-    import tracking as tr
-    import pandas as pd
     import numpy as np
-    import features as f
+    import pandas as pd
+
     import benchmark as b
     import experiment_runs as er
+    import features as f
     from model_registry import register
 
     files = sources(fetch)
@@ -106,7 +110,7 @@ def build(fetch=False, force=False):
         ("Marche", f.MARKET),
     ]:
         fields = t.features + extra
-        logging.info("Validation MLflow: %s", name)
+        logger.info("Validation MLflow: %s", name)
         run = er.backtest(labeled, fields, name, files, force=force)
         uri, scores, _ = register(run, name, fields, labeled, current)
         model = export_model(uri, fields, run.data.metrics)
@@ -121,18 +125,18 @@ def build(fetch=False, force=False):
         models[name.lower()] = model
     if files != sources():
         raise ValueError("Inputs changed during training")
-    bundle = dict(
-        schema=1,
-        season=2025,
-        target_season=2027,
-        threshold=1500,
-        created_at=datetime.now(timezone.utc).isoformat(),
-        sources=files,
-        models=models,
-        players=players,
-    )
+    bundle = {
+        "schema": 1,
+        "season": 2025,
+        "target_season": 2027,
+        "threshold": 1500,
+        "created_at": datetime.now(UTC).isoformat(),
+        "sources": files,
+        "models": models,
+        "players": players,
+    }
     publish(bundle)
-    logging.info("Published %d verified predictions", len(players) * len(models))
+    logger.info("Published %d verified predictions", len(players) * len(models))
 
 
 if __name__ == "__main__":

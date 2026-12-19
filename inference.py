@@ -1,7 +1,7 @@
 """Portable inference for standardised binary logistic pipelines."""
 
-import math
 import json
+import math
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
