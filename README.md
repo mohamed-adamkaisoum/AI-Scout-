@@ -2,7 +2,7 @@
 
 **Quels jeunes joueurs encore peu utilisés pourraient s’installer durablement en première division ?**
 
-Application de recrutement en français construite avec Python, pandas, scikit-learn et Streamlit. Elle permet de passer d’une liste de joueurs à une fiche d’observation argumentée. Le modèle estime le temps de jeu futur au moyen d’une cible binaire. Le talent individuel reste à évaluer sur le terrain.
+La [plateforme React, TypeScript et Tailwind CSS](web/README.md) utilise FastAPI pour classer les joueurs et expliquer chaque projection. Une application Streamlit est également disponible. Le modèle estime la probabilité de franchir un seuil de temps de jeu futur. Le talent individuel reste à évaluer sur le terrain.
 
 **2025–26** · 3 249 joueurs adultes avec au moins 270 minutes · 148 clubs · 310 candidats de 18 à 21 ans · 303 candidats avec une cote disponible.
 
