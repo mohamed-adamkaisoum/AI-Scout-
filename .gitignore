@@ -12,3 +12,8 @@ mlartifacts/
 mlflow.db*
 .ipynb_checkpoints/
 .scout/
+
+web/node_modules/
+web/dist/
+web/test-results/
+.superdesign/
