@@ -1,12 +1,16 @@
 """Optional scouting routes on top of the inference API."""
 import json
+from datetime import date
 from functools import lru_cache
 
 import pandas as pd
 from fastapi import HTTPException
 
 from api import app
+from football_service import enrich, lifespan, metadata, read_cache
 from scouting import fit, nearest, shortlist, vectors
+
+app.router.lifespan_context = lifespan
 
 
 @lru_cache(maxsize=1)
@@ -26,11 +30,26 @@ def records(frame, columns):
 def scouting():
     data, youth, _ = profiles()
     refs = data[(data.age >= 23) & (data.minutes >= 1800)].sort_values("name")
+    cache = read_cache()
+    updates = cache.get("records", {})
+    def annotated(frame, columns):
+        items = records(frame, columns)
+        for row in items:
+            key = str(row["player_id"])
+            if key in updates:
+                fields = enrich(key, updates[key], cache["source_date"], date.today())
+                if frame is refs:
+                    row["latest_club"] = fields["latest_club"]
+                else:
+                    row.update(fields)
+        return items
+
     return {
+        "updates": metadata(cache),
         "season": int(data.season.max()),
         "clubs": sorted(data.loc[data.minutes >= 900, "club"].unique()),
-        "references": records(refs, "player_id name club position"),
-        "profiles": records(youth, "player_id image_url apps goals assists average recent long_games value gap score"),
+        "references": annotated(refs, "player_id name club position"),
+        "profiles": annotated(youth, "player_id image_url apps goals assists average recent long_games value gap score"),
     }
 
 
