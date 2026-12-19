@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
+import { auth, Login, type Session } from "./Auth";
 import {
   Radar,
   Gem,
@@ -109,7 +110,7 @@ function Comparison({ rows, p }: { rows: Player[]; p: Player }) {
     </section>
   );
 }
-function App({ data }: { data: Data }) {
+function App({ data, session }: { data: Data; session?: Session }) {
   const { rows, references, clubs } = data;
   const [tab, change] = useState(0),
     [menu, show] = useState(false),
@@ -121,8 +122,10 @@ function App({ data }: { data: Data }) {
     [age, a] = useState(""),
     [sort, order] = useState("Classement");
   const [selected, pick] = useState(rows[0]),
-    [fav, save] = useState<number[]>(() =>
-      JSON.parse(localStorage.getItem("scout-fav") || "[]"),
+    [fav, save] = useState<number[]>(
+      () =>
+        session?.favorites ??
+        JSON.parse(localStorage.getItem("scout-fav") || "[]"),
     );
   const [club, c] = useState(clubs[0]),
     [ref, r] = useState(references[0].player_id);
@@ -163,12 +166,24 @@ function App({ data }: { data: Data }) {
     reset();
     window.scrollTo(0, 0);
   }
-  function toggle(p: Player) {
+  const [saving, pend] = useState(false);
+  async function toggle(p: Player) {
+    if (saving) return;
     const id = p.player_id,
       next = fav.includes(id) ? fav.filter((v) => v !== id) : [...fav, id];
     if (tab === 2 && modal) dialog("");
+    if (session) {
+      pend(true);
+      try {
+        await auth("favorite", { player: id, saved: next.includes(id) });
+      } catch {
+        alert("Échec de l’enregistrement. Réessayez.");
+        return;
+      } finally {
+        pend(false);
+      }
+    } else localStorage.setItem("scout-fav", JSON.stringify(next));
     save(next);
-    localStorage.setItem("scout-fav", JSON.stringify(next));
   }
   const metric = (p: Player) =>
     special
@@ -302,10 +317,30 @@ function App({ data }: { data: Data }) {
             <i /> FastAPI connecté
           </div>
           <div className="flex gap-3 items-center border-t border-slate-200 pt-5">
-            <b className="rounded-full bg-slate-100 p-3">AK</b>
-            <div>
-              <strong>Adam Kaisoum</strong>
-              <small className="block">Recruteur</small>
+            <b className="rounded-full bg-slate-100 p-3">
+              {session?.username?.slice(0, 2).toUpperCase() ?? "AK"}
+            </b>
+            <div className="min-w-0">
+              <strong className="block truncate">
+                {session?.username ?? "Adam Kaisoum"}
+              </strong>
+              {session ? (
+                <button
+                  className="text-xs text-emerald-700"
+                  onClick={async () => {
+                    try {
+                      await auth("logout", {});
+                      location.replace("/");
+                    } catch {
+                      alert("Déconnexion impossible. Réessayez.");
+                    }
+                  }}
+                >
+                  Se déconnecter
+                </button>
+              ) : (
+                <small className="block">Recruteur</small>
+              )}
             </div>
           </div>
         </div>
@@ -609,8 +644,10 @@ function App({ data }: { data: Data }) {
               <p className="mt-3">
                 Le radar situe le joueur parmi ses pairs du même poste. Les
                 indices de similarité et de compatibilité vont de 0 à 100 et ne
-                sont pas des probabilités. Les favoris restent dans ce
-                navigateur.
+                sont pas des probabilités.{" "}
+                {session
+                  ? "Les favoris sont privés et liés à votre compte."
+                  : "Les favoris restent dans ce navigateur."}
               </p>
             </>
           ) : modal === "report" ? (
@@ -637,15 +674,23 @@ function App({ data }: { data: Data }) {
 }
 const root = createRoot(document.getElementById("root")!);
 root.render(<div className="p-10">Chargement des joueurs…</div>);
-load()
-  .then((data) => root.render(<App data={data} />))
-  .catch((e) =>
-    root.render(
-      <div className="p-10">
-        {e.message}
-        <button className="primary mt-4" onClick={() => location.reload()}>
-          Réessayer
-        </button>
-      </div>,
-    ),
-  );
+async function start() {
+  const session: Session | undefined = import.meta.env.DEV
+    ? undefined
+    : await auth("me");
+  if (session && !session.username) {
+    root.render(<Login />);
+    return;
+  }
+  root.render(<App data={await load()} session={session} />);
+}
+start().catch((e) =>
+  root.render(
+    <div className="p-10">
+      {e.message}
+      <button className="primary mt-4" onClick={() => location.reload()}>
+        Réessayer
+      </button>
+    </div>,
+  ),
+);

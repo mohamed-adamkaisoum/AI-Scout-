@@ -43,11 +43,12 @@ export async function api<T>(url: string, body?: object): Promise<T> {
     body
       ? {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "X-Scout": "1" },
           body: JSON.stringify(body),
         }
       : {},
   );
+  if (r.status === 401) location.reload();
   if (!r.ok)
     throw Error(
       r.status === 422
