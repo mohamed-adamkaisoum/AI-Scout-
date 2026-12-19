@@ -1,0 +1,53 @@
+name: ai-scout
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: scout
+      POSTGRES_PASSWORD: ${DB_ADMIN:?Generate .env first}
+      SCOUT_PASSWORD: ${DB_PASSWORD:?Generate .env first}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres -d scout"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [private]
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://scout:${DB_PASSWORD}@db/scout
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./profiles.csv:/app/profiles.csv:ro
+      - ./players.csv.gz:/app/players.csv.gz:ro
+      - ./.scout/current.json:/app/.scout/current.json:ro
+      - cache:/app/.scout
+    networks: [private, default]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/auth/me"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+  tunnel:
+    profiles: [preview]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --protocol http2 --url http://app:8080
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [default]
+networks:
+  private:
+    internal: true
+volumes:
+  pgdata:
+  cache:
